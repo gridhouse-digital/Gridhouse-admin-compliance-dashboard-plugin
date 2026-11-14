@@ -62,11 +62,19 @@ const setOpt = (name, json) => php('$v = json_decode(\'' + json.replace(/'/g, "\
           oldConsole: !!document.querySelector('.ghca-console-header'),
           dirty: vis(sh.querySelector('[data-ghca-set-dirty]')),
           hscroll: document.documentElement.scrollWidth > window.innerWidth + 1,
-          card: getComputedStyle(document.getElementById('ghca-training')).borderRadius,
+          card: getComputedStyle(document.getElementById('ghca-training-new-hire')).borderRadius,
+          url: vis(document.getElementById('ghca-dashboard-url')),
+          brand: (sh.querySelector('.gh-app').getAttribute('style') || ''),
+          menu: Array.from(document.querySelectorAll('#toplevel_page_ghca-acd .wp-submenu li a')).filter((a) => a.getBoundingClientRect().height > 0).map((a) => a.textContent.trim()),
+          barTop: (() => { const b = sh.querySelector('[data-ghca-set-dirty]'); b.hidden = false; const top = getComputedStyle(b).top; b.hidden = true; return top; })(),
+          input: Math.max(...Array.from(sh.querySelectorAll('[data-ghca-set-body] input[type="text"], [data-ghca-set-body] select')).filter(vis).map((e) => e.getBoundingClientRect().width)),
         };
       });
       assert.equal(s.h1, 'Settings'); assert.equal(s.title, 'Training rules'); assert.equal(s.current.trim(), 'Training rules');
-      assert.deepEqual(s.groups, ['Compliance rules', 'Agency', 'Messaging', 'Integrations', 'System']);
+      assert.deepEqual(s.groups, ['Agency', 'Compliance rules', 'Messaging', 'Integrations', 'System']);
+      assert.equal(s.url, false); assert.match(s.brand, /--gh-agency:/); assert.ok(s.input <= 481, 'inputs at most 480px wide (' + s.input + ')');
+      assert.ok(parseFloat(s.barTop) >= (w > 600 ? (w > 782 ? 32 : 46) : 0), 'unsaved bar sticks below the WordPress toolbar (' + s.barTop + ')');
+      if (w > 782) { assert.deepEqual(s.menu, ['Settings']); }
       assert.equal(s.moved, true); assert.equal(s.training, true); assert.equal(s.branding, false); assert.equal(s.lifespans, false); assert.equal(s.save, true);
       assert.equal(s.oldConsole, false); assert.equal(s.dirty, false); assert.equal(s.hscroll, false); assert.notEqual(s.card, '0px');
       assert.equal(s.navVisible, w >= 1024); assert.equal(s.pickVisible, w < 1024);
@@ -150,19 +158,23 @@ const setOpt = (name, json) => php('$v = json_decode(\'' + json.replace(/'/g, "\
         ok('Discard reloads the section without saving');
       }
 
-      for (const [section, id, title] of [['branding', 'ghca-branding', 'Branding'], ['validity', 'ghca-lifespans', 'Course validity & packets'], ['performance', 'ghca-performance', 'Performance'], ['people', 'ghca-custom-options', 'Employment types & roles']]) {
+      const BLOCKS = ['ghca-training', 'ghca-branding', 'ghca-lifespans', 'ghca-packet-selection', 'ghca-custom-options', 'ghca-appearance', 'ghca-perf', 'ghca-dashboard-url'];
+      for (const [section, want, title] of [['branding', ['ghca-branding'], 'Branding'], ['validity', ['ghca-lifespans', 'ghca-packet-selection'], 'Course validity & packets'], ['appearance', ['ghca-appearance', 'ghca-dashboard-url'], 'Appearance'], ['performance', ['ghca-perf'], 'Performance'], ['people', ['ghca-custom-options'], 'Employment types & roles']]) {
         await page.goto(SITE + '/wp-admin/admin.php?page=ghca-acd-settings&section=' + section);
         await page.waitForSelector('#ghca-set-shell.is-ready');
-        const r = await page.evaluate((target) => {
+        const r = await page.evaluate((ids) => {
           const vis = (el) => !!el && el.getBoundingClientRect().height > 0 && !el.closest('[hidden]');
-          const shown = Array.from(document.querySelectorAll('.ghca-settings-section, #ghca-packet-selection')).filter(vis).map((e) => e.id);
-          return { shown, title: document.querySelector('.ghca-set-title').textContent, hscroll: document.documentElement.scrollWidth > window.innerWidth + 1, target: vis(document.getElementById(target)) };
-        }, id);
-        assert.equal(r.title, title); assert.equal(r.target, true); assert.equal(r.hscroll, false);
-        assert.ok(r.shown.every((x) => ['ghca-branding', 'ghca-lifespans', 'ghca-packet-selection', 'ghca-performance', 'ghca-custom-options'].includes(x) && (x === id || (section === 'validity' && x === 'ghca-packet-selection'))), section + ' shows ' + r.shown.join(','));
-        if (shots && w === 1440) { await page.screenshot({ path: path.join(shots, 'settings-' + section + '-1440.png'), fullPage: true }); }
+          const chips = Array.from(document.querySelectorAll('[data-ghca-chip]')).filter(vis).map((c) => getComputedStyle(c).color);
+          const picker = document.querySelector('.ghca-course-picker .ghca-picker-tools input[type="search"]');
+          return { shown: ids.filter((id) => vis(document.getElementById(id))), title: document.querySelector('.ghca-set-title').textContent, hscroll: document.documentElement.scrollWidth > window.innerWidth + 1, chips, picker: !!picker && vis(picker) && !picker.name };
+        }, BLOCKS);
+        assert.equal(r.title, title); assert.equal(r.hscroll, false);
+        assert.deepEqual(r.shown, want, section + ' shows ' + r.shown.join(','));
+        if (section === 'validity') { assert.equal(r.picker, true); }
+        if (section === 'branding') { assert.ok(r.chips.length === 2); }
+        if (shots) { await page.screenshot({ path: path.join(shots, 'settings-' + section + '-' + w + '.png'), fullPage: true }); }
       }
-      ok(w + ': Branding, Course validity & packets (with packet courses), Performance and Employment types & roles each show only their own blocks');
+      ok(w + ': Branding, Course validity & packets (with filterable packet courses), Appearance (with the Dashboard URL), Performance and Employment types & roles each show only their own cards');
 
       for (const [slug, title] of [['ghca-acd-permissions', 'Permissions'], ['ghca-acd-audit-mapping', 'Audit mapping'], ['ghca-acd-agency-profile', 'Agency profile'], ['ghca-acd-training-year', 'Training year (2.0)']]) {
         await page.goto(SITE + '/wp-admin/admin.php?page=' + slug);
@@ -176,7 +188,7 @@ const setOpt = (name, json) => php('$v = json_decode(\'' + json.replace(/'/g, "\
       if (w === 390) {
         await page.goto(SITE + '/wp-admin/admin.php?page=ghca-acd-settings&section=training');
         await page.waitForSelector('#ghca-set-shell.is-ready');
-        const target = await page.evaluate(() => Array.from(document.querySelectorAll('[data-ghca-set-pick] option')).find((o) => /Performance/.test(o.textContent)).value);
+        const target = await page.evaluate(() => Array.from(document.querySelectorAll('[data-ghca-set-pick] option')).find((o) => /System — Performance/.test(o.textContent)).value);
         await Promise.all([page.waitForNavigation(), page.selectOption('[data-ghca-set-pick]', target)]);
         assert.equal(await page.textContent('.ghca-set-title'), 'Performance');
         ok('390: the section picker opens the chosen section');

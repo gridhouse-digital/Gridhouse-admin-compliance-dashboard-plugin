@@ -177,7 +177,8 @@ final class GHCA_ACD_Settings {
       ?>
       <p><?php esc_html_e( 'Built-in options are always available. Add your own below; they appear in the Add/Edit Employee form alongside the built-ins. Removing a custom option never changes employees who already have it.', 'ghca-acd' ); ?></p>
       <?php foreach ( $lists as $kind => $list ) : ?>
-        <h3><?php echo esc_html( $list[0] ); ?></h3>
+        <div class="ghca-set-group ghca-set-list" id="ghca-custom-<?php echo esc_attr( str_replace( '_', '-', $kind ) ); ?>">
+        <h3 class="ghca-set-group-title"><?php echo esc_html( $list[0] ); ?></h3>
         <ul>
           <?php foreach ( $list[1] as $label ) : ?>
             <li><?php echo esc_html( $label ); ?> <em>(<?php esc_html_e( 'built-in', 'ghca-acd' ); ?>)</em></li>
@@ -204,6 +205,7 @@ final class GHCA_ACD_Settings {
           <input type="text" name="value" maxlength="60" class="regular-text" required aria-label="<?php echo esc_attr( sprintf( /* translators: %s: list name */ __( 'New option for %s', 'ghca-acd' ), $list[0] ) ); ?>" />
           <button type="submit" class="button"><?php esc_html_e( 'Add', 'ghca-acd' ); ?></button>
         </form>
+        </div>
       <?php endforeach; ?>
     </details>
     <?php
@@ -664,6 +666,20 @@ final class GHCA_ACD_Settings {
     );
   }
 
+  /** Help text under each Agency profile field. Descriptive only; nothing reads these values back. */
+  private static function agency_profile_hints(): array {
+    return array(
+      'programs' => __( 'The programs the agency delivers and where (state, county or waiver). One per line.', 'ghca-acd' ),
+      'services' => __( 'The services staff provide, for example residential, in-home or community support.', 'ghca-acd' ),
+      'provider_model' => __( 'How services are delivered, for example agency-managed or participant-directed, and which programs each model covers.', 'ghca-acd' ),
+      'staff_duties' => __( 'Job titles and what each one does. Job titles are not WordPress access roles.', 'ghca-acd' ),
+      'employment_date_source' => __( 'Where the verified employment start date comes from, for example the HR system or a signed offer letter.', 'ghca-acd' ),
+      'training_policy_reference' => __( 'The policy or regulation that sets the agency’s training year, and which staff it applies to.', 'ghca-acd' ),
+      'agency_requirements' => __( 'Training the agency requires beyond regulation. These are agency rules, not ODP requirements.', 'ghca-acd' ),
+      'effective_date' => __( 'When the training policy took effect, if known.', 'ghca-acd' ),
+    );
+  }
+
   public static function get_agency_profile(): array {
     $profile = get_option( self::OPTION_AGENCY_PROFILE, array() );
     return is_array( $profile ) ? $profile : array();
@@ -711,6 +727,7 @@ final class GHCA_ACD_Settings {
       return;
     }
     $profile = self::get_agency_profile();
+    $hints   = self::agency_profile_hints();
     ?>
     <div class="wrap">
       <h1><?php esc_html_e( 'Agency Profile', 'ghca-acd' ); ?></h1>
@@ -729,12 +746,14 @@ final class GHCA_ACD_Settings {
           <?php foreach ( self::agency_profile_fields() as $key => $label ) : ?>
             <tr>
               <th scope="row"><label for="ghca-agency-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label></th>
-              <td><textarea class="large-text" rows="3" maxlength="4000" id="ghca-agency-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( self::OPTION_AGENCY_PROFILE . '[' . $key . ']' ); ?>"><?php echo esc_textarea( is_string( $profile[ $key ] ?? null ) ? $profile[ $key ] : '' ); ?></textarea></td>
+              <td><textarea class="large-text" rows="3" maxlength="4000" id="ghca-agency-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( self::OPTION_AGENCY_PROFILE . '[' . $key . ']' ); ?>" aria-describedby="ghca-agency-<?php echo esc_attr( $key ); ?>-help"><?php echo esc_textarea( is_string( $profile[ $key ] ?? null ) ? $profile[ $key ] : '' ); ?></textarea>
+                <p class="description" id="ghca-agency-<?php echo esc_attr( $key ); ?>-help"><?php echo esc_html( $hints[ $key ] ?? '' ); ?></p></td>
             </tr>
           <?php endforeach; ?>
           <tr>
             <th scope="row"><label for="ghca-agency-effective-date"><?php esc_html_e( 'Policy effective date (if known)', 'ghca-acd' ); ?></label></th>
-            <td><input type="date" id="ghca-agency-effective-date" name="<?php echo esc_attr( self::OPTION_AGENCY_PROFILE ); ?>[effective_date]" value="<?php echo esc_attr( is_string( $profile['effective_date'] ?? null ) ? $profile['effective_date'] : '' ); ?>" /></td>
+            <td><input type="date" id="ghca-agency-effective-date" name="<?php echo esc_attr( self::OPTION_AGENCY_PROFILE ); ?>[effective_date]" value="<?php echo esc_attr( is_string( $profile['effective_date'] ?? null ) ? $profile['effective_date'] : '' ); ?>" aria-describedby="ghca-agency-effective-date-help" />
+              <p class="description" id="ghca-agency-effective-date-help"><?php echo esc_html( $hints['effective_date'] ); ?></p></td>
           </tr>
         </table>
         <?php submit_button( __( 'Save profile for review', 'ghca-acd' ) ); ?>
@@ -907,6 +926,8 @@ final class GHCA_ACD_Settings {
         <?php settings_fields( 'ghca_acd_settings' ); ?>
         <details class="ghca-settings-section" id="ghca-training" open><summary><?php esc_html_e( 'Training periods & agency delivery', 'ghca-acd' ); ?></summary>
         <p><?php esc_html_e( 'Configure rules for new hires and annual training cycles.', 'ghca-acd' ); ?></p>
+        <div class="ghca-set-group" id="ghca-training-new-hire">
+        <h3 class="ghca-set-group-title"><?php esc_html_e( 'New hires', 'ghca-acd' ); ?></h3>
         <table class="form-table" role="presentation">
           <tr>
             <th scope="row"><?php esc_html_e( 'New Hire Groups', 'ghca-acd' ); ?></th>
@@ -914,7 +935,7 @@ final class GHCA_ACD_Settings {
               <?php if ( empty( $groups ) ) : ?>
                 <p><?php esc_html_e( 'No LearnDash groups found.', 'ghca-acd' ); ?></p>
               <?php else : ?>
-                <fieldset>
+                <fieldset class="ghca-set-checks" aria-describedby="ghca_new_hire_groups_help">
                   <?php foreach ( $groups as $group ) : ?>
                     <label style="display:block;margin:0 0 8px;">
                       <input
@@ -929,6 +950,7 @@ final class GHCA_ACD_Settings {
                   <?php endforeach; ?>
                 </fieldset>
               <?php endif; ?>
+              <p class="description" id="ghca_new_hire_groups_help"><?php esc_html_e( 'Employees enrolled in a checked LearnDash group are treated as new hires and must finish its courses within the completion window below.', 'ghca-acd' ); ?></p>
             </td>
           </tr>
           <tr>
@@ -947,6 +969,11 @@ final class GHCA_ACD_Settings {
 <?php endif; ?>
             </td>
           </tr>
+        </table>
+        </div>
+        <div class="ghca-set-group" id="ghca-training-annual">
+        <h3 class="ghca-set-group-title"><?php esc_html_e( 'Annual cycle', 'ghca-acd' ); ?></h3>
+        <table class="form-table" role="presentation">
           <tr>
             <th scope="row"><label for="ghca_acd_annual_cycle"><?php esc_html_e( 'Annual Training Cycle', 'ghca-acd' ); ?></label></th>
             <td>
@@ -958,6 +985,11 @@ final class GHCA_ACD_Settings {
               <p class="description"><?php esc_html_e( 'Defines the active window used by annual packets. Incomplete employees remain In Progress until the window closes.', 'ghca-acd' ); ?></p>
             </td>
           </tr>
+        </table>
+        </div>
+        <div class="ghca-set-group" id="ghca-training-agency">
+        <h3 class="ghca-set-group-title"><?php esc_html_e( 'Agency-delivered training', 'ghca-acd' ); ?></h3>
+        <table class="form-table" role="presentation">
           <tr>
             <th scope="row"><?php esc_html_e( 'ISP training delivery', 'ghca-acd' ); ?></th>
             <td>
@@ -969,6 +1001,11 @@ final class GHCA_ACD_Settings {
               </td>
             </tr>
             <?php GHCA_Agency_Training::settings_fields(); ?>
+        </table>
+        </div>
+        <div class="ghca-set-group" id="ghca-training-packets">
+        <h3 class="ghca-set-group-title"><?php esc_html_e( 'Compliance packets', 'ghca-acd' ); ?></h3>
+        <table class="form-table" role="presentation">
           <tr>
             <th scope="row"><?php esc_html_e( 'Compliance packet course details', 'ghca-acd' ); ?></th>
             <td>
@@ -981,44 +1018,72 @@ final class GHCA_ACD_Settings {
             </td>
           </tr>
         </table>
+        </div>
 
         </details>
         <details class="ghca-settings-section" id="ghca-branding"><summary><?php esc_html_e( 'Agency branding', 'ghca-acd' ); ?></summary>
         <p><?php esc_html_e( 'Shared across the employee and admin compliance dashboards. Semantic alert colors (overdue, warning, success) stay fixed for accessibility.', 'ghca-acd' ); ?></p>
+        <?php $ink = static function ( string $hex ): string { return class_exists( 'GHCA_ACD_Redesign' ) && preg_match( '/^#[0-9a-fA-F]{6}$/', $hex ) ? GHCA_ACD_Redesign::text_on( strtolower( $hex ) ) : '#ffffff'; }; ?>
+        <div class="ghca-set-group" id="ghca-branding-colors">
+        <h3 class="ghca-set-group-title"><?php esc_html_e( 'Brand colours', 'ghca-acd' ); ?></h3>
         <table class="form-table" role="presentation">
           <tr>
             <th scope="row"><label for="ghca_brand_primary"><?php esc_html_e( 'Primary color', 'ghca-acd' ); ?></label></th>
             <td>
-              <input type="color" id="ghca_brand_primary_picker" value="<?php echo esc_attr( $brand['primary'] ); ?>" />
-              <input type="text" class="regular-text code" id="ghca_brand_primary" name="<?php echo esc_attr( $option_name ); ?>[primary]" value="<?php echo esc_attr( $brand['primary'] ); ?>" placeholder="<?php echo esc_attr( $brand_defaults['primary'] ); ?>" />
+              <span class="ghca-set-color">
+              <input type="color" id="ghca_brand_primary_picker" value="<?php echo esc_attr( $brand['primary'] ); ?>" aria-label="<?php esc_attr_e( 'Primary color picker', 'ghca-acd' ); ?>" />
+              <input type="text" class="regular-text code" id="ghca_brand_primary" name="<?php echo esc_attr( $option_name ); ?>[primary]" value="<?php echo esc_attr( $brand['primary'] ); ?>" placeholder="<?php echo esc_attr( $brand_defaults['primary'] ); ?>" aria-describedby="ghca_brand_primary_help" />
+              </span>
+              <p class="description" id="ghca_brand_primary_help"><?php esc_html_e( 'Main brand colour for buttons, links and active tabs on the employee and admin dashboards. Hex, for example #1b4b3b.', 'ghca-acd' ); ?></p>
             </td>
           </tr>
           <tr>
             <th scope="row"><label for="ghca_brand_secondary"><?php esc_html_e( 'Secondary color', 'ghca-acd' ); ?></label></th>
             <td>
-              <input type="color" id="ghca_brand_secondary_picker" value="<?php echo esc_attr( $brand['secondary'] ); ?>" />
-              <input type="text" class="regular-text code" id="ghca_brand_secondary" name="<?php echo esc_attr( $option_name ); ?>[secondary]" value="<?php echo esc_attr( $brand['secondary'] ); ?>" placeholder="<?php echo esc_attr( $brand_defaults['secondary'] ); ?>" />
+              <span class="ghca-set-color">
+              <input type="color" id="ghca_brand_secondary_picker" value="<?php echo esc_attr( $brand['secondary'] ); ?>" aria-label="<?php esc_attr_e( 'Secondary color picker', 'ghca-acd' ); ?>" />
+              <input type="text" class="regular-text code" id="ghca_brand_secondary" name="<?php echo esc_attr( $option_name ); ?>[secondary]" value="<?php echo esc_attr( $brand['secondary'] ); ?>" placeholder="<?php echo esc_attr( $brand_defaults['secondary'] ); ?>" aria-describedby="ghca_brand_secondary_help" />
+              </span>
+              <p class="description" id="ghca_brand_secondary_help"><?php esc_html_e( 'Second brand colour, used for highlights on both dashboards. Hex, for example #c5964e.', 'ghca-acd' ); ?></p>
             </td>
           </tr>
           <tr>
             <th scope="row"><label for="ghca_brand_accent"><?php esc_html_e( 'Accent color (optional)', 'ghca-acd' ); ?></label></th>
             <td>
-              <input type="color" id="ghca_brand_accent_picker" value="<?php echo esc_attr( $accent_raw !== '' ? $accent_raw : $brand['primary'] ); ?>" />
-              <input type="text" class="regular-text code" id="ghca_brand_accent" name="<?php echo esc_attr( $option_name ); ?>[accent]" value="<?php echo esc_attr( $accent_raw ); ?>" placeholder="<?php esc_attr_e( 'Uses primary if empty', 'ghca-acd' ); ?>" />
-              <p class="description"><?php esc_html_e( 'Quick link and KPI icons use the primary theme color.', 'ghca-acd' ); ?></p>
+              <span class="ghca-set-color">
+              <input type="color" id="ghca_brand_accent_picker" value="<?php echo esc_attr( $accent_raw !== '' ? $accent_raw : $brand['primary'] ); ?>" aria-label="<?php esc_attr_e( 'Accent color picker', 'ghca-acd' ); ?>" />
+              <input type="text" class="regular-text code" id="ghca_brand_accent" name="<?php echo esc_attr( $option_name ); ?>[accent]" value="<?php echo esc_attr( $accent_raw ); ?>" placeholder="<?php esc_attr_e( 'Uses primary if empty', 'ghca-acd' ); ?>" aria-describedby="ghca_brand_accent_help" />
+              </span>
+              <p class="description" id="ghca_brand_accent_help"><?php esc_html_e( 'Quick link and KPI icons use the primary theme color.', 'ghca-acd' ); ?></p>
             </td>
           </tr>
+          <tr>
+            <th scope="row"><?php esc_html_e( 'Preview', 'ghca-acd' ); ?></th>
+            <td>
+              <div class="ghca-set-chips">
+                <span class="ghca-set-chip" data-ghca-chip="ghca_brand_primary" style="display:inline-block;padding:12px 18px;border-radius:8px;background:<?php echo esc_attr( $brand['primary'] ); ?>;color:<?php echo esc_attr( $ink( $brand['primary'] ) ); ?>;font-weight:600;"><?php esc_html_e( 'Primary preview', 'ghca-acd' ); ?></span>
+                <span class="ghca-set-chip" data-ghca-chip="ghca_brand_secondary" style="display:inline-block;padding:12px 18px;border-radius:8px;background:<?php echo esc_attr( $brand['secondary'] ); ?>;color:<?php echo esc_attr( $ink( $brand['secondary'] ) ); ?>;font-weight:600;"><?php esc_html_e( 'Secondary preview', 'ghca-acd' ); ?></span>
+              </div>
+              <p class="description"><?php esc_html_e( 'Chip text switches between white and near-black, whichever reads better on that colour. Colours apply to the dashboards after you save.', 'ghca-acd' ); ?></p>
+            </td>
+          </tr>
+        </table>
+        </div>
+        <div class="ghca-set-group" id="ghca-branding-org">
+        <h3 class="ghca-set-group-title"><?php esc_html_e( 'Organization', 'ghca-acd' ); ?></h3>
+        <table class="form-table" role="presentation">
           <tr>
             <th scope="row"><label for="ghca_brand_org_name"><?php esc_html_e( 'Organization name', 'ghca-acd' ); ?></label></th>
             <td>
-              <input type="text" class="regular-text" id="ghca_brand_org_name" name="<?php echo esc_attr( $option_name ); ?>[org_name]" value="<?php echo esc_attr( $brand['org_name'] ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
+              <input type="text" class="regular-text" id="ghca_brand_org_name" name="<?php echo esc_attr( $option_name ); ?>[org_name]" value="<?php echo esc_attr( $brand['org_name'] ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" aria-describedby="ghca_brand_org_name_help" />
+              <p class="description" id="ghca_brand_org_name_help"><?php esc_html_e( 'Shown in the dashboard header, on these Settings screens and on audit packets. Leave empty to use the site title.', 'ghca-acd' ); ?></p>
             </td>
           </tr>
           <tr>
-					<th scope="row"><label for="ghca_brand_logo_url"><?php esc_html_e( 'Agency logo URL', 'ghca-acd' ); ?></label></th>
-					<td>
-						<input type="url" class="large-text code" id="ghca_brand_logo_url" name="<?php echo esc_attr( $option_name ); ?>[logo_url]" value="<?php echo esc_attr( $brand['logo_url'] ); ?>" placeholder="https://..." />
-						<p class="description"><?php esc_html_e( 'Used in PDF audit packets and branded reminder emails. Use a public HTTPS image URL for email.', 'ghca-acd' ); ?></p>
+            <th scope="row"><label for="ghca_brand_logo_url"><?php esc_html_e( 'Agency logo URL', 'ghca-acd' ); ?></label></th>
+            <td>
+              <input type="url" class="large-text code" id="ghca_brand_logo_url" name="<?php echo esc_attr( $option_name ); ?>[logo_url]" value="<?php echo esc_attr( $brand['logo_url'] ); ?>" placeholder="https://..." />
+              <p class="description"><?php esc_html_e( 'Used in PDF audit packets and branded reminder emails. Use a public HTTPS image URL for email.', 'ghca-acd' ); ?></p>
               <?php if ( $brand['logo_url'] ) : ?>
                 <p><img src="<?php echo esc_url( $brand['logo_url'] ); ?>" alt="" style="max-height:48px;width:auto;margin-top:8px;" /></p>
               <?php endif; ?>
@@ -1028,13 +1093,11 @@ final class GHCA_ACD_Settings {
           <tr>
             <th scope="row"><label for="ghca_brand_support_email"><?php esc_html_e( 'Support email', 'ghca-acd' ); ?></label></th>
             <td>
-              <input type="email" class="regular-text" id="ghca_brand_support_email" name="<?php echo esc_attr( $option_name ); ?>[support_email]" value="<?php echo esc_attr( $brand['support_email'] ); ?>" />
+              <input type="email" class="regular-text" id="ghca_brand_support_email" name="<?php echo esc_attr( $option_name ); ?>[support_email]" value="<?php echo esc_attr( $brand['support_email'] ); ?>" aria-describedby="ghca_brand_support_email_help" />
+              <p class="description" id="ghca_brand_support_email_help"><?php esc_html_e( 'The help contact shown on the employee and admin dashboards.', 'ghca-acd' ); ?></p>
             </td>
           </tr>
         </table>
-        <div style="display:flex;gap:12px;margin:0 0 24px;">
-          <span style="display:inline-block;padding:12px 18px;border-radius:8px;background:<?php echo esc_attr( $brand['primary'] ); ?>;color:#fff;font-weight:600;"><?php esc_html_e( 'Primary preview', 'ghca-acd' ); ?></span>
-          <span style="display:inline-block;padding:12px 18px;border-radius:8px;background:<?php echo esc_attr( $brand['secondary'] ); ?>;color:#fff;font-weight:600;"><?php esc_html_e( 'Secondary preview', 'ghca-acd' ); ?></span>
         </div>
         <script>
           (function () {
@@ -1043,13 +1106,28 @@ final class GHCA_ACD_Settings {
               ['ghca_brand_secondary_picker', 'ghca_brand_secondary'],
               ['ghca_brand_accent_picker', 'ghca_brand_accent']
             ];
+            // Same rule as GHCA_ACD_Redesign::text_on(): white or #111827, whichever contrasts more with the chip.
+            var lum = function (hex) {
+              return [1, 3, 5].reduce(function (sum, at, i) {
+                var c = parseInt(hex.substr(at, 2), 16) / 255;
+                return sum + [0.2126, 0.7152, 0.0722][i] * (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+              }, 0);
+            };
+            var ratio = function (a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+            var chip = function (input) {
+              var el = document.querySelector('[data-ghca-chip="' + input.id + '"]');
+              if (!el || !/^#[0-9a-fA-F]{6}$/.test(input.value)) return;
+              el.style.background = input.value;
+              el.style.color = ratio(input.value, '#ffffff') >= ratio(input.value, '#111827') ? '#ffffff' : '#111827';
+            };
             pairs.forEach(function (pair) {
               var picker = document.getElementById(pair[0]);
               var input = document.getElementById(pair[1]);
               if (!picker || !input) return;
-              picker.addEventListener('input', function () { input.value = picker.value; });
+              picker.addEventListener('input', function () { input.value = picker.value; chip(input); });
               input.addEventListener('input', function () {
                 if (/^#[0-9a-fA-F]{6}$/.test(input.value)) picker.value = input.value;
+                chip(input);
               });
             });
           })();
@@ -1057,40 +1135,56 @@ final class GHCA_ACD_Settings {
 
         </details>
         <details class="ghca-settings-section" id="ghca-performance"><summary><?php esc_html_e( 'Performance & warning windows', 'ghca-acd' ); ?></summary>
+        <div class="ghca-set-group" id="ghca-appearance">
+        <h3 class="ghca-set-group-title"><?php esc_html_e( 'Appearance', 'ghca-acd' ); ?></h3>
         <table class="form-table" role="presentation">
-          <tr>
-            <th scope="row"><label for="ghca_acd_at_risk_days"><?php esc_html_e( 'At-risk window (days)', 'ghca-acd' ); ?></label></th>
-            <td><input type="number" min="7" max="120" id="ghca_acd_at_risk_days" name="<?php echo esc_attr( self::OPTION_AT_RISK_DAYS ); ?>" value="<?php echo esc_attr( (string) $at_risk ); ?>" class="small-text" /></td>
-          </tr>
           <tr>
             <th scope="row"><?php esc_html_e( 'Redesigned overview', 'ghca-acd' ); ?></th>
             <td>
               <input type="hidden" name="<?php echo esc_attr( self::OPTION_UI_REDESIGN ); ?>" value="0" />
               <label for="ghca_acd_ui_redesign">
-                <input type="checkbox" id="ghca_acd_ui_redesign" name="<?php echo esc_attr( self::OPTION_UI_REDESIGN ); ?>" value="1" <?php checked( 1, self::sanitize_ui_redesign( get_option( self::OPTION_UI_REDESIGN, 0 ) ) ); ?> />
+                <input type="checkbox" id="ghca_acd_ui_redesign" name="<?php echo esc_attr( self::OPTION_UI_REDESIGN ); ?>" value="1" <?php checked( 1, self::sanitize_ui_redesign( get_option( self::OPTION_UI_REDESIGN, 0 ) ) ); ?> aria-describedby="ghca_acd_ui_redesign_help" />
                 <?php esc_html_e( 'Use the redesigned compliance overview', 'ghca-acd' ); ?>
               </label>
-              <p class="description"><?php esc_html_e( 'Off by default. Uncheck and save to restore the previous dashboard. This does not change training math, records, or permissions. ODP bulletin pages stay available either way. Agencies do not publish bulletins here.', 'ghca-acd' ); ?></p>
+              <p class="description" id="ghca_acd_ui_redesign_help"><?php esc_html_e( 'Off by default. When on, it also replaces the layout of these plugin Settings screens. Uncheck and save to restore the previous dashboard and the previous settings console. This does not change training math, records, settings values or permissions. ODP bulletin pages stay available either way. Agencies do not publish bulletins here.', 'ghca-acd' ); ?></p>
             </td>
           </tr>
           <tr>
             <th scope="row"><label for="ghca_acd_ui_theme"><?php esc_html_e( 'Redesign color theme', 'ghca-acd' ); ?></label></th>
             <td>
-              <select id="ghca_acd_ui_theme" name="<?php echo esc_attr( self::OPTION_UI_THEME ); ?>">
+              <select id="ghca_acd_ui_theme" name="<?php echo esc_attr( self::OPTION_UI_THEME ); ?>" aria-describedby="ghca_acd_ui_theme_help">
                 <?php foreach ( self::ui_theme_choices() as $slug => $label ) : ?>
                   <option value="<?php echo esc_attr( $slug ); ?>" <?php selected( self::ui_theme(), $slug ); ?>><?php echo esc_html( $label ); ?></option>
                 <?php endforeach; ?>
               </select>
-              <p class="description"><?php esc_html_e( 'Applies to the redesigned overview and the ODP bulletin pages only. Older tabs keep their existing styling.', 'ghca-acd' ); ?></p>
+              <p class="description" id="ghca_acd_ui_theme_help"><?php esc_html_e( 'Applies to the redesigned overview, the ODP bulletin pages and, with the redesign on, these Settings screens. Older tabs keep their existing styling.', 'ghca-acd' ); ?></p>
+            </td>
+          </tr>
+        </table>
+        </div>
+        <div class="ghca-set-group" id="ghca-perf">
+        <h3 class="ghca-set-group-title"><?php esc_html_e( 'Performance', 'ghca-acd' ); ?></h3>
+        <table class="form-table" role="presentation">
+          <tr>
+            <th scope="row"><label for="ghca_acd_at_risk_days"><?php esc_html_e( 'At-risk window (days)', 'ghca-acd' ); ?></label></th>
+            <td>
+              <input type="number" min="7" max="120" id="ghca_acd_at_risk_days" name="<?php echo esc_attr( self::OPTION_AT_RISK_DAYS ); ?>" value="<?php echo esc_attr( (string) $at_risk ); ?>" class="small-text" aria-describedby="ghca_acd_at_risk_days_help" />
+              <p class="description" id="ghca_acd_at_risk_days_help"><?php esc_html_e( 'An employee is flagged at risk when a training due date falls within this many days. 7–120.', 'ghca-acd' ); ?></p>
             </td>
           </tr>
           <tr>
             <th scope="row"><label for="ghca_acd_cache_ttl"><?php esc_html_e( 'Aggregate cache TTL (seconds)', 'ghca-acd' ); ?></label></th>
-            <td><input type="number" min="0" max="3600" id="ghca_acd_cache_ttl" name="<?php echo esc_attr( self::OPTION_CACHE_TTL ); ?>" value="<?php echo esc_attr( (string) $cache ); ?>" class="small-text" /></td>
+            <td>
+              <input type="number" min="0" max="3600" id="ghca_acd_cache_ttl" name="<?php echo esc_attr( self::OPTION_CACHE_TTL ); ?>" value="<?php echo esc_attr( (string) $cache ); ?>" class="small-text" aria-describedby="ghca_acd_cache_ttl_help" />
+              <p class="description" id="ghca_acd_cache_ttl_help"><?php esc_html_e( 'How long the dashboard keeps its computed totals before recalculating. 0 turns the cache off. 0–3600.', 'ghca-acd' ); ?></p>
+            </td>
           </tr>
         </table>
+        </div>
         </details>
         <details class="ghca-settings-section" id="ghca-lifespans"><summary><?php esc_html_e( 'Course validity & expiration', 'ghca-acd' ); ?></summary>
+        <div class="ghca-set-group" id="ghca-lifespans-group">
+        <h3 class="ghca-set-group-title"><?php esc_html_e( 'Course validity', 'ghca-acd' ); ?></h3>
         <p><?php esc_html_e( 'Define how long each course stays valid after completion. A completed course turns yellow inside the warning window and red once it passes its lifespan. Courses with no lifespan never expire.', 'ghca-acd' ); ?></p>
 <?php if ( GHCA_ACD_Training_Year::enabled() ) : ?>
         <p class="description"><?php esc_html_e( 'Recommended: no lifespan for courses mapped to ODP annual (6100) categories. Their due date is the end of the employee’s training year. With training-year rules enabled, lifespans on those courses are ignored and the rest count calendar days in the site time zone.', 'ghca-acd' ); ?></p>
@@ -1182,12 +1276,13 @@ final class GHCA_ACD_Settings {
             });
           })();
         </script>
+        </div>
 
         </details>
         <?php submit_button(); ?>
       </form>
       <?php self::render_custom_options_section(); ?>
-      <p><?php esc_html_e( 'Dashboard URL:', 'ghca-acd' ); ?> <code><?php echo esc_html( GHCA_ACD_Nav::get_dashboard_url() ); ?></code></p>
+      <p id="ghca-dashboard-url" class="ghca-dashboard-url"><?php esc_html_e( 'Dashboard URL:', 'ghca-acd' ); ?> <code><?php echo esc_html( GHCA_ACD_Nav::get_dashboard_url() ); ?></code></p>
       <?php GHCA_Packet_Course_Selection::render(); ?>
     </div>
     <?php

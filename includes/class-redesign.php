@@ -665,7 +665,8 @@ final class GHCA_ACD_Redesign {
 		return implode( ';', $parts );
 	}
 
-	private static function text_on( string $hex ): string {
+	/** White or near-black ink for text on $hex (#rrggbb), whichever has the higher contrast. */
+	public static function text_on( string $hex ): string {
 		return self::contrast( $hex, '#ffffff' ) >= self::contrast( $hex, '#111827' ) ? '#ffffff' : '#111827';
 	}
 
